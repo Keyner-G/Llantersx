@@ -1,0 +1,32 @@
+LLANTERIA - INSTALACION Y DATOS
+
+Instalacion en el telefono
+1. Publica juntos estos archivos en un hosting estatico con HTTPS:
+   - llanter_a_control_de_ingresos_y_cierre.html
+   - manifest.webmanifest
+   - sw.js
+   - icon.svg
+   - icon-180.png, icon-192.png e icon-512.png
+   - tailwind-3.4.17.js
+   - THIRD_PARTY_NOTICES.txt
+   Puedes usar GitHub Pages, Netlify u otro hosting estatico.
+2. Con internet, abre la direccion HTTPS de la aplicacion en el navegador
+   del telefono. No abras el HTML como archivo local: eso no permite instalar
+   ni activar el funcionamiento sin conexion.
+3. Android/Chrome: pulsa "Instalar" si aparece el boton, o usa el menu del
+   navegador y selecciona "Instalar aplicacion" / "Agregar a pantalla principal".
+   iPhone/iPad: abre la pagina en Safari, pulsa Compartir y elige
+   "Agregar a pantalla de inicio".
+4. Espera a que cargue por primera vez. Despues podras abrirla desde el icono
+   instalado sin internet.
+
+Almacenamiento y respaldos
+- Los registros se guardan en el almacenamiento local del navegador y solo
+  estan disponibles en ese telefono y navegador; no se sincronizan en linea.
+- En Historial puedes descargar un respaldo JSON completo o restaurarlo.
+- Guarda copias JSON en otro lugar con regularidad. Borrar los datos del
+  navegador o desinstalar la aplicacion puede borrar los datos locales.
+- La capa de persistencia esta centralizada para poder sustituir el
+  almacenamiento local por una base de datos en una etapa posterior.
+- Al publicar una nueva version del codigo, incrementa CACHE_NAME en sw.js
+  para que los telefonos descarguen los archivos actualizados.

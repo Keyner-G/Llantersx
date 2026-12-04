@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#121212">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Llantería">
+    <title>Llantería - Control de Ingresos y Cierre</title>
+    
+    <link rel="icon" type="image/svg+xml" href="./icon.svg">
+    <link rel="apple-touch-icon" href="./icon-180.png">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <script src="./tailwind-3.4.17.js"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        darkbg: '#121212',
+                        darkcard: '#1e1e1e',
+                        darkinput: '#141414',
+                        brand: '#ff9800',
+                        brandhover: '#f57c00',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            background-color: #121212;
+            color: #e5e7eb;
+            font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            overscroll-behavior-y: contain;
+        }
+        /* Ocultar flechas en inputs numéricos */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        /* Animaciones suaves */
+        .fade-in {
+            animation: fadeIn 0.2s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="pb-28 select-none">
+
+    <!-- ENCABEZADO FIJO -->
+    <header class="sticky top-0 z-30 bg-[#181818]/95 backdrop-blur-md border-b border-zinc-800 px-4 py-3 shadow-lg">
+        <div class="max-w-lg mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-500 text-xl">
+                    🔧
+                </div>
+                <div>
+                    <h1 class="text-lg font-extrabold tracking-tight text-white leading-none">Llantería</h1>
+                    <p class="text-[11px] text-zinc-400 font-medium mt-0.5" id="header-status">Control local</p>
+                </div>
+            </div>
+            
+            <!-- Selector de Fecha Rápido -->
+            <div class="flex items-center gap-2">
+                <button id="install-app" type="button" class="hidden bg-amber-500 text-black text-[10px] font-extrabold rounded-lg px-2 py-2">
+                    Instalar
+                </button>
+                <input type="date" id="fecha-dia" onchange="cambiarFecha()" 
+                       class="bg-zinc-900 border border-zinc-700 text-amber-400 text-xs font-bold rounded-xl px-2.5 py-2 focus:outline-none focus:border-amber-500">
+            </div>
+        </div>
+
+        <!-- NAVEGACIÓN POR PESTAÑAS -->
+        <div class="max-w-lg mx-auto grid grid-cols-2 gap-2 mt-3 bg-zinc-900 p-1 rounded-xl border border-zinc-800">
+            <button id="tab-btn-hoy" onclick="cambiarTab('hoy')" 
+                    class="py-2 text-xs font-bold rounded-lg bg-amber-500 text-black shadow transition-all">
+                📋 Operación del Día
+            </button>
+            <button id="tab-btn-historial" onclick="cambiarTab('historial')" 
+                    class="py-2 text-xs font-bold rounded-lg text-zinc-400 hover:text-white transition-all flex items-center justify-center gap-1.5">
+                🗂️ Historial Cierres <span id="badge-historial" class="bg-zinc-800 text-zinc-300 px-1.5 py-0.5 rounded-full text-[10px]">0</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="max-w-lg mx-auto px-3.5 pt-4">
+
+        <!-- ========================================================= -->
+        <!-- PESTAÑA 1: OPERACIÓN DEL DÍA                              -->
+        <!-- ========================================================= -->
+        <div id="vista-hoy" class="space-y-4 fade-in">
+
+            <!-- BANNER DE DÍA BLOQUEADO (Visible solo cuando el día está cerrado) -->
+            <div id="banner-bloqueado" class="hidden bg-emerald-950/80 border-2 border-emerald-500/60 rounded-2xl p-4 shadow-lg">
+                <div class="flex items-start gap-3">
+                    <div class="text-2xl">🔒</div>
+                    <div class="flex-1">
+                        <h3 class="text-sm font-extrabold text-emerald-400 uppercase tracking-wide">Día Cerrado y Guardado</h3>
+                        <p class="text-xs text-emerald-100/80 mt-1">Los registros de esta fecha están bloqueados para evitar modificaciones accidentales.</p>
+                        <div class="flex flex-wrap gap-2 mt-3">
+                            <button onclick="iniciarNuevoDia()" class="bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs px-3.5 py-2 rounded-xl shadow active:scale-95 transition">
+                                ✨ Iniciar Nuevo Día
+                            </button>
+                            <button onclick="solicitarDesbloqueo()" class="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-600 font-semibold text-xs px-3 py-2 rounded-xl active:scale-95 transition">
+                                🔓 Desbloquear Día
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- RESUMEN FINANCIERO DEL DÍA -->
+            <section class="bg-[#1e1e1e] border border-zinc-800 rounded-2xl p-4 shadow-xl">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-extrabold uppercase tracking-wider text-zinc-300">Resumen del Día</h2>
+                    <span id="badge-estado-dia" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">
+                        En Curso
+                    </span>
+                </div>
+
+                <!-- Totales Brutos y Jefe -->
+                <div class="grid grid-cols-2 gap-2.5 mb-3">
+                    <div class="bg-zinc-900/90 border border-zinc-800/80 rounded-xl p-3">
+                        <span class="text-[11px] text-zinc-400 block">Total Bruto Cobrado</span>
+                        <span id="res-bruto" class="text-lg font-extrabold text-white mt-0.5 block">$0</span>
+                    </div>
+                    <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
+                        <span class="text-[11px] text-amber-300/90 block font-medium">Para Álvaro (Jefe)</span>
+                        <span id="res-alvaro" class="text-lg font-extrabold text-amber-400 mt-0.5 block">$0</span>
+                    </div>
+                </div>
+
+                <!-- Desglose Dinámico por Llantero -->
+                <div class="bg-zinc-900/60 border border-zinc-800/80 rounded-xl p-3 mb-3">
+                    <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 mb-2 flex justify-between">
+                        <span>Pago a Llanteros (50% Neto)</span>
+                        <span>Total a Pagar</span>
+                    </div>
+                    <div id="resumen-llanteros" class="space-y-2 text-sm">
+                        <p class="text-xs text-zinc-500 italic text-center py-1">Aún no hay trabajos registrados hoy</p>
+                    </div>
+                </div>
+
+                <!-- Gastos y Caja Final -->
+                <div class="space-y-1.5 pt-2 border-t border-zinc-800 text-sm">
+                    <div class="flex justify-between items-center text-zinc-400 text-xs">
+                        <span>Costos de insumos (Parches/Mechas/Neum.):</span>
+                        <span id="res-costos-insumos" class="font-semibold text-zinc-300">$0</span>
+                    </div>
+                    <div class="flex justify-between items-center text-red-400 text-xs font-medium">
+                        <span>Gastos operativos del día:</span>
+                        <span id="res-gastos">-$0</span>
+                    </div>
+                    <div class="flex justify-between items-center pt-2 border-t border-zinc-800/80">
+                        <div>
+                            <span class="font-extrabold text-white text-base block">Caja Final Real</span>
+                            <span class="text-[11px] text-zinc-400" id="res-desglose-pago">Efectivo: $0 • Nequi: $0</span>
+                        </div>
+                        <span id="res-caja" class="text-xl font-black text-emerald-400">$0</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- BOTONES RÁPIDOS DE TRABAJOS -->
+            <section id="seccion-botones-trabajo">
+                <div class="flex items-center justify-between mb-2 px-1">
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-zinc-400">Registrar Nuevo Trabajo</h2>
+                    <button id="btn-deshacer" onclick="solicitarDeshacerUltimo()" class="hidden text-xs font-bold text-amber-400 hover:text-amber-300 bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-lg active:scale-95 transition">
+                        ↩️ Deshacer último
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                    <button onclick="abrirFormulario('Parche Caliente', 10000, 0)" class="btn-trabajo bg-[#242424] hover:bg-zinc-800 active:bg-amber-500 active:text-black border border-zinc-700/80 rounded-2xl p-3.5 text-left transition shadow-sm flex flex-col justify-between min-h-[72px]">
+                        <span class="font-bold text-sm leading-tight">🔥 Parche Caliente</span>
+                        <span class="text-amber-400 font-extrabold text-sm mt-1">$10.000</span>
+                    </button>
+
+                    <button onclick="abrirFormulario('Parche Frío Moto', 15000, 5000)" class="btn-trabajo bg-[#242424] hover:bg-zinc-800 active:bg-amber-500 active:text-black border border-zinc-700/80 rounded-2xl p-3.5 text-left transition shadow-sm flex flex-col justify-between min-h-[72px]">
+                        <span class="font-bold text-sm leading-tight">🏍️ Parche Frío Moto</span>
+                        <span class="text-amber-400 font-extrabold text-sm mt-1">$15.000</span>
+                    </button>
+
+                    <button onclick="abrirFormulario('Parche Frío Carro', 20000, 5000)" class="btn-trabajo bg-[#242424] hover:bg-zinc-800 active:bg-amber-500 active:text-black border border-zinc-700/80 rounded-2xl p-3.5 text-left transition shadow-sm flex flex-col justify-between min-h-[72px]">
+                        <span class="font-bold text-sm leading-tight">🚗 Parche Frío Carro</span>
+                        <span class="text-amber-400 font-extrabold text-sm mt-1">$20.000</span>
+                    </button>
+
+                    <button onclick="abrirFormulario('Neumático #17', 26000, 16000)" class="btn-trabajo bg-[#242424] hover:bg-zinc-800 active:bg-amber-500 active:text-black border border-zinc-700/80 rounded-2xl p-3.5 text-left transition shadow-sm flex flex-col justify-between min-h-[72px]">
+                        <span class="font-bold text-sm leading-tight">⭕ Neumático #17</span>
+                        <span class="text-amber-400 font-extrabold text-sm mt-1">$26.000</span>
+                    </button>
+
+                    <button onclick="abrirFormulario('Neumático #18', 27000, 17000)" class="btn-trabajo bg-[#242424] hover:bg-zinc-800 active:bg-amber-500 active:text-black border border-zinc-700/80 rounded-2xl p-3.5 text-left transition shadow-sm flex flex-col justify-between min-h-[72px]">
+                        <span class="font-bold text-sm leading-tight">⭕ Neumático #18</span>
+                        <span class="text-amber-400 font-extrabold text-sm mt-1">$27.000</span>
+                    </button>
+
+                    <button onclick="abrirFormulario('Mecha (1)', 10000, 2000)" class="btn-trabajo bg-[#242424] hover:bg-zinc-800 active:bg-amber-500 active:text-black border border-zinc-700/80 rounded-2xl p-3.5 text-left transition shadow-sm flex flex-col justify-between min-h-[72px]">
+                        <span class="font-bold text-sm leading-tight">🪡 Mecha (1)</span>
+                        <span class="text-amber-400 font-extrabold text-sm mt-1">$10.000</span>
+                    </button>
+
+                    <button onclick="abrirFormulario('Mecha (2)', 16000, 4000)" class="btn-trabajo bg-[#242424] hover:bg-zinc-800 active:bg-amber-500 active:text-black border border-zinc-700/80 rounded-2xl p-3.5 text-left transition shadow-sm flex flex-col justify-between min-h-[72px]">
+                        <span class="font-bold text-sm leading-tight">🪡 Mecha (2)</span>
+                        <span class="text-amber-400 font-extrabold text-sm mt-1">$16.000</span>
+                    </button>
+
+                    <button onclick="abrirFormulario('Bajada Llanta', 10000, 0)" class="btn-trabajo bg-[#242424] hover:bg-zinc-800 active:bg-amber-500 active:text-black border border-zinc-700/80 rounded-2xl p-3.5 text-left transition shadow-sm flex flex-col justify-between min-h-[72px]">
+                        <span class="font-bold text-sm leading-tight">🛞 Bajada Llanta</span>
+                        <span class="text-amber-400 font-extrabold text-sm mt-1">$10.000</span>
+                    </button>
+
+                    <button onclick="abrirFormulario('Calibración/Aire', 0, 0)" class="btn-trabajo bg-[#242424] hover:bg-zinc-800 active:bg-amber-500 active:text-black border border-zinc-700/80 rounded-2xl p-3.5 text-left transition shadow-sm flex flex-col justify-between min-h-[72px]">
+                        <span class="font-bold text-sm leading-tight">💨 Calibración / Aire</span>
+                        <span class="text-zinc-400 font-semibold text-xs mt-1">Precio Manual</span>
+                    </button>
+
+                    <button onclick="abrirFormulario('Personalizado', 0, 0)" class="btn-trabajo bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-black rounded-2xl p-3.5 text-left transition shadow-md flex flex-col justify-between min-h-[72px]">
+                        <span class="font-extrabold text-sm leading-tight">➕ Otro Trabajo</span>
+                        <span class="text-black/80 font-bold text-xs mt-1">Monto y detalle libre</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- GASTOS FIJOS Y OPERATIVOS DEL DÍA -->
+            <section class="bg-[#1e1e1e] border border-zinc-800 rounded-2xl p-4 shadow-lg">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-extrabold uppercase tracking-wider text-zinc-300">Gastos del Día</h2>
+                    <button id="btn-gastos-cero" onclick="ponerGastosCero()" class="text-xs font-semibold text-zinc-400 hover:text-white bg-zinc-800 px-2.5 py-1 rounded-lg border border-zinc-700">
+                        Poner en $0
+                    </button>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs text-zinc-400 mb-1">Pasaje Día ($)</label>
+                        <input type="number" id="gasto-pasaje-dia" value="0" min="0" inputmode="numeric" oninput="actualizarGastos()"
+                               class="gasto-input w-full bg-[#121212] border border-zinc-700 rounded-xl px-3 py-2.5 text-white font-bold text-sm focus:border-amber-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-zinc-400 mb-1">Pasaje Noche ($)</label>
+                        <input type="number" id="gasto-pasaje-noche" value="0" min="0" inputmode="numeric" oninput="actualizarGastos()"
+                               class="gasto-input w-full bg-[#121212] border border-zinc-700 rounded-xl px-3 py-2.5 text-white font-bold text-sm focus:border-amber-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-zinc-400 mb-1">Almuerzo ($)</label>
+                        <input type="number" id="gasto-almuerzo" value="0" min="0" inputmode="numeric" oninput="actualizarGastos()"
+                               class="gasto-input w-full bg-[#121212] border border-zinc-700 rounded-xl px-3 py-2.5 text-white font-bold text-sm focus:border-amber-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs text-zinc-400 mb-1">Paga Diario ($)</label>
+                        <input type="number" id="gasto-pagadiario" value="0" min="0" inputmode="numeric" oninput="actualizarGastos()"
+                               class="gasto-input w-full bg-[#121212] border border-zinc-700 rounded-xl px-3 py-2.5 text-white font-bold text-sm focus:border-amber-500 focus:outline-none">
+                    </div>
+                </div>
+                <div id="gastos-extra-lista" class="space-y-3 mt-3"></div>
+                <button id="btn-agregar-gasto-extra" onclick="agregarGastoExtra()" class="w-full mt-3 bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-bold text-xs px-3 py-2.5 rounded-xl transition">
+                    ➕ Agregar otro gasto extra
+                </button>
+            </section>
+
+            <!-- LISTA DE REGISTROS DE HOY -->
+            <section class="bg-[#1e1e1e] border border-zinc-800 rounded-2xl p-4 shadow-lg">
+                <div class="flex items-center justify-between mb-3">
+                    <h2 class="text-sm font-extrabold uppercase tracking-wider text-zinc-300">
+                        Registros de Hoy (<span id="contador-registros">0</span>)
+                    </h2>
+                    <span class="text-[11px] text-zinc-500">Más recientes arriba</span>
+                </div>
+                
+                <div id="lista-registros" class="divide-y divide-zinc-800/80">
+                    <!-- Los registros se renderizan aquí -->
+                </div>
+            </section>
+
+            <!-- ACCIONES DE CIERRE DEL DÍA -->
+            <section class="pt-2 space-y-2.5">
+                <button id="btn-abrir-cierre" onclick="abrirModalCierre()" 
+                        class="w-full py-4 bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-black font-black text-base rounded-2xl shadow-lg shadow-amber-500/10 transition flex items-center justify-center gap-2">
+                    🔒 Cerrar Día y Guardar Resumen
+                </button>
+                
+                <button id="btn-borrar-dia" onclick="solicitarBorrarDia()" 
+                        class="w-full py-3 bg-red-950/50 hover:bg-red-900/60 border border-red-800/60 text-red-400 font-bold text-xs rounded-xl transition">
+                    🗑️ Borrar Todos los Registros del Día
+                </button>
+            </section>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- PESTAÑA 2: HISTORIAL DE CIERRES GUARDADOS                 -->
+        <!-- ========================================================= -->
+        <div id="vista-historial" class="hidden space-y-4 fade-in">
+            <div class="bg-[#1e1e1e] border border-zinc-800 rounded-2xl p-4">
+                <h2 class="text-sm font-extrabold uppercase tracking-wider text-zinc-200">Historial de Días Cerrados</h2>
+                <p class="text-xs text-zinc-400 mt-1">Aquí se guardan todos los cierres diarios realizados en este teléfono.</p>
+                <div class="grid grid-cols-2 gap-2 mt-3">
+                    <button onclick="exportarRespaldoCompleto()" class="py-2.5 bg-amber-500 text-black font-extrabold text-xs rounded-xl">
+                        📥 Descargar respaldo completo
+                    </button>
+                    <button onclick="document.getElementById('archivo-respaldo').click()" class="py-2.5 bg-zinc-800 text-zinc-100 border border-zinc-700 font-bold text-xs rounded-xl">
+                        📤 Restaurar respaldo JSON
+                    </button>
+                    <input id="archivo-respaldo" type="file" accept=".json,application/json" class="hidden" onchange="importarRespaldo(event)">
+                </div>
+            </div>
+
+            <div id="lista-historial" class="space-y-3">
+                <!-- Tarjetas de historial renderizadas por JS -->
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 1: FORMULARIO DE REGISTRO DE TRABAJO                -->
+    <!-- ========================================================= -->
+    <div id="modal-formulario" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="bg-[#1e1e1e] border-t-2 sm:border-2 border-amber-500 w-full max-w-lg rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl max-h-[92vh] overflow-y-auto fade-in">
+            <div class="flex items-center justify-between mb-4">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400">Registrar Servicio</span>
+                    <h3 id="form-titulo" class="text-xl font-black text-white">Parche Caliente</h3>
+                </div>
+                <button onclick="cerrarFormulario()" class="w-9 h-9 rounded-full bg-zinc-800 text-zinc-400 hover:text-white flex items-center justify-center font-bold">✕</button>
+            </div>
+
+            <div class="space-y-3.5">
+                <!-- Nombre del trabajo (Solo si es Personalizado) -->
+                <div id="grupo-nombre-trabajo" class="hidden">
+                    <label class="block text-xs font-bold text-zinc-300 mb-1">¿Qué trabajo se realizó? *</label>
+                    <input type="text" id="form-nombre-trabajo" placeholder="Ej: Montada llanta, Balanceo, Vulca..."
+                           class="w-full bg-[#121212] border border-zinc-700 rounded-xl px-3.5 py-3 text-white text-sm focus:border-amber-500 focus:outline-none">
+                </div>
+
+                <!-- Selector Rápido de Llantero -->
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1.5">¿Quién hizo el trabajo? *</label>
+                    <div class="grid grid-cols-2 gap-2 mb-2" id="botones-rapidos-llantero">
+                        <button type="button" onclick="seleccionarLlanteroRapido('Enrique')" id="btn-llantero-Enrique"
+                                class="llantero-pill py-2.5 px-3 rounded-xl border border-zinc-700 bg-zinc-900 text-zinc-200 font-bold text-sm transition">
+                            👷‍♂️ Enrique
+                        </button>
+                        <button type="button" onclick="seleccionarLlanteroRapido('Yeison')" id="btn-llantero-Yeison"
+                                class="llantero-pill py-2.5 px-3 rounded-xl border border-zinc-700 bg-zinc-900 text-zinc-200 font-bold text-sm transition">
+                            👷‍♂️ Yeison
+                        </button>
+                    </div>
+                    <input type="text" id="form-llantero" list="lista-llanteros" oninput="actualizarPillsLlantero()" placeholder="O escribe el nombre de otro llantero..."
+                           class="w-full bg-[#121212] border border-zinc-700 rounded-xl px-3.5 py-2.5 text-white text-sm focus:border-amber-500 focus:outline-none">
+                    <datalist id="lista-llanteros">
+                        <option value="Enrique"></option>
+                        <option value="Yeison"></option>
+                    </datalist>
+                </div>
+
+                <!-- Precio Cobrado y Costo Base -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1">Precio Cobrado ($) *</label>
+                        <input type="number" id="form-precio" inputmode="numeric" placeholder="0" oninput="actualizarVistaPreviaReparto()"
+                               class="w-full bg-[#121212] border border-zinc-700 rounded-xl px-3.5 py-3 text-amber-400 font-black text-lg focus:border-amber-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-zinc-300 mb-1">Método de Pago</label>
+                        <select id="form-pago" class="w-full bg-[#121212] border border-zinc-700 rounded-xl px-3 py-3 text-white font-bold text-sm focus:border-amber-500 focus:outline-none h-[52px]">
+                            <option value="Efectivo">💵 Efectivo</option>
+                            <option value="Nequi">📱 Nequi</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Vista previa instantánea de la división (Regla sin decimales) -->
+                <div id="preview-reparto" class="bg-zinc-900/90 border border-zinc-800 rounded-xl p-2.5 flex items-center justify-between text-xs">
+                    <span class="text-zinc-400">Reparto estimado:</span>
+                    <span id="preview-reparto-texto" class="font-bold text-emerald-400">Llantero: $0 • Álvaro: $0</span>
+                </div>
+
+                <!-- Razón del precio -->
+                <div>
+                    <label class="block text-xs font-bold text-zinc-300 mb-1" id="label-razon">Observación / Razón del precio (Opcional)</label>
+                    <input type="text" id="form-razon" placeholder="Ej: Cliente habitual, llanta grande..."
+                           class="w-full bg-[#121212] border border-zinc-700 rounded-xl px-3.5 py-2.5 text-white text-sm focus:border-amber-500 focus:outline-none">
+                </div>
+
+                <!-- Checkbox Post-cierre -->
+                <label class="flex items-center gap-3 bg-[#121212] border border-zinc-800 p-3 rounded-xl cursor-pointer">
+                    <input type="checkbox" id="form-postcierre" class="w-5 h-5 accent-amber-500 rounded">
+                    <span class="text-xs font-semibold text-zinc-300">Trabajo realizado después del cierre (Turno extra)</span>
+                </label>
+
+                <!-- Botones Guardar / Cancelar -->
+                <div class="pt-2 space-y-2">
+                    <button onclick="guardarTrabajo()" class="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-black font-black text-base rounded-xl shadow-lg transition">
+                        ✅ Guardar Registro
+                    </button>
+                    <button onclick="cerrarFormulario()" class="w-full py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold text-xs rounded-xl transition">
+                        Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 2: RESUMEN Y CONFIRMACIÓN DE CIERRE DE DÍA          -->
+    <!-- ========================================================= -->
+    <div id="modal-cierre" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#1e1e1e] border border-zinc-700 w-full max-w-md rounded-3xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto fade-in">
+            <div class="text-center mb-4">
+                <div class="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-2xl mx-auto mb-2">
+                    📊
+                </div>
+                <h3 class="text-lg font-black text-white">Resumen de Cierre del Día</h3>
+                <p class="text-xs text-zinc-400" id="cierre-fecha-texto">Fecha: --</p>
+            </div>
+
+            <!-- Resumen Directo Tipo Liquidación -->
+            <div id="cierre-detalle-contenido" class="bg-zinc-900 border border-zinc-800 rounded-2xl p-4 space-y-3 text-sm mb-4">
+                <!-- Se llena dinámicamente -->
+            </div>
+
+            <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 mb-4 text-xs text-amber-200/90">
+                <strong>Nota:</strong> Al confirmar el cierre, este día se guardará en el <b>Historial</b> y quedará <b>bloqueado</b> contra cambios accidentales.
+            </div>
+
+            <div class="space-y-2">
+                <button onclick="confirmarCierreDia()" class="w-full py-3.5 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-sm rounded-xl shadow-lg transition">
+                    🔒 Confirmar, Guardar y Bloquear Día
+                </button>
+                <button onclick="exportarJSONActual()" class="w-full py-2.5 bg-zinc-800 hover:bg-zinc-700 text-amber-400 border border-zinc-700 font-bold text-xs rounded-xl transition">
+                    📥 Solo Descargar Respaldo JSON
+                </button>
+                <button onclick="cerrarModalCierre()" class="w-full py-2 text-zinc-400 hover:text-white font-semibold text-xs">
+                    Volver
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 3: DETALLE DE UN DÍA DEL HISTORIAL                  -->
+    <!-- ========================================================= -->
+    <div id="modal-detalle-historial" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#1e1e1e] border border-zinc-700 w-full max-w-md rounded-3xl p-5 shadow-2xl max-h-[88vh] overflow-y-auto fade-in">
+            <div class="flex items-center justify-between mb-3 pb-2 border-b border-zinc-800">
+                <div>
+                    <span class="text-[10px] uppercase font-bold text-amber-400">Detalle Histórico</span>
+                    <h3 id="hist-modal-titulo" class="text-base font-black text-white">Fecha</h3>
+                </div>
+                <button onclick="cerrarModalHistorial()" class="w-8 h-8 rounded-full bg-zinc-800 text-zinc-400 flex items-center justify-center font-bold">✕</button>
+            </div>
+            
+            <div id="hist-modal-cuerpo" class="space-y-3 text-xs">
+                <!-- Contenido dinámico -->
+            </div>
+
+            <div class="mt-4 pt-3 border-t border-zinc-800 flex gap-2">
+                <button id="hist-btn-exportar" class="flex-1 py-2.5 bg-amber-500 text-black font-extrabold text-xs rounded-xl">
+                    📥 Descargar JSON
+                </button>
+                <button onclick="cerrarModalHistorial()" class="py-2.5 px-4 bg-zinc-800 text-zinc-300 font-bold text-xs rounded-xl">
+                    Cerrar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL 4: DIÁLOGO DE CONFIRMACIÓN PERSONALIZADO            -->
+    <!-- ========================================================= -->
+    <div id="modal-confirmacion" class="hidden fixed inset-0 z-[60] bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-[#222222] border border-zinc-700 w-full max-w-sm rounded-2xl p-5 shadow-2xl fade-in">
+            <h3 id="confirm-titulo" class="text-base font-extrabold text-white mb-1.5">¿Estás seguro?</h3>
+            <p id="confirm-mensaje" class="text-xs text-zinc-300 leading-relaxed mb-4">Esta acción no se puede deshacer.</p>
+            <div class="flex gap-2.5">
+                <button onclick="cerrarConfirmacion()" class="flex-1 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 font-bold text-xs rounded-xl">
+                    Cancelar
+                </button>
+                <button id="confirm-btn-aceptar" class="flex-1 py-2.5 bg-red-600 hover:bg-red-500 text-white font-extrabold text-xs rounded-xl">
+                    Sí, continuar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- TOAST DE NOTIFICACIÓN RÁPIDA (Reemplazo de alert())       -->
+    <!-- ========================================================= -->
+    <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[70] hidden bg-zinc-900 border border-zinc-700 text-white px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold flex items-center gap-2 max-w-[90vw]">
+        <span id="toast-icono">✅</span>
+        <span id="toast-mensaje">Mensaje</span>
+    </div>
+
+    <script>
+        // =========================================================================
+        // 1. INSTALACIÓN PWA Y ESTADO DE CONEXIÓN
+        // =========================================================================
+        let eventoInstalacionPendiente = null;
+        const botonInstalar = document.getElementById('install-app');
+
+        window.addEventListener('beforeinstallprompt', evento => {
+            evento.preventDefault();
+            eventoInstalacionPendiente = evento;
+            botonInstalar.classList.remove('hidden');
+        });
+
+        botonInstalar.addEventListener('click', async () => {
+            if (!eventoInstalacionPendiente) return;
+            eventoInstalacionPendiente.prompt();
+            await eventoInstalacionPendiente.userChoice;
+            eventoInstalacionPendiente = null;
+            botonInstalar.classList.add('hidden');
+        });
+
+        function actualizarEstadoConexion() {
+            document.getElementById('header-status').innerText = navigator.onLine
+                ? 'Control local • En línea'
+                : 'Control local • Sin conexión';
+        }
+
+        window.addEventListener('online', actualizarEstadoConexion);
+        window.addEventListener('offline', actualizarEstadoConexion);
+        actualizarEstadoConexion();
+
+        if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .catch(error => console.error('No se pudo registrar el modo sin conexión:', error));
+            });
+        }
+
+        // =========================================================================
+        // 2. ESTADO DE LA APLICACIÓN Y PERSISTENCIA EN LOCALSTORAGE
+        // =========================================================================
+        const STORAGE_KEYS = {
+            REGISTROS: 'llanteria_v2_registros',
+            GASTOS: 'llanteria_v2_gastos',
+            BLOQUEADO: 'llanteria_v2_bloqueado',
+            FECHA_ACTIVA: 'llanteria_v2_fecha_activa',
+            HISTORIAL: 'llanteria_v2_historial'
+        };
+
+        const almacenamiento = {
+            obtener(clave) {
+                return localStorage.getItem(clave);
+            },
+            guardar(clave, valor) {
+                localStorage.setItem(clave, valor);
+            },
+            guardarVarias(entradas) {
+                const anteriores = entradas.map(([clave]) => [clave, localStorage.getItem(clave)]);
+                try {
+                    entradas.forEach(([clave, valor]) => localStorage.setItem(clave, valor));
+                } catch (error) {
+                    anteriores.forEach(([clave, valor]) => {
+                        try {
+                            if (valor === null) localStorage.removeItem(clave);
+                            else localStorage.setItem(clave, valor);
+                        } catch (errorRestauracion) {
+                            console.error('No se pudo revertir un dato durante la restauración:', errorRestauracion);
+                        }
+                    });
+                    throw error;
+                }
+            }
+        };
+
+        let registros = JSON.parse(almacenamiento.obtener(STORAGE_KEYS.REGISTROS)) || [];
+        let historialCierres = JSON.parse(almacenamiento.obtener(STORAGE_KEYS.HISTORIAL)) || [];
+        let diaBloqueado = JSON.parse(almacenamiento.obtener(STORAGE_KEYS.BLOQUEADO)) || false;
+        let trabajoActual = { nombre: '', costoBase: 0 };
+        let accionConfirmacionPendiente = null;
+
+        // Obtener fecha local en formato YYYY-MM-DD
+        function obtenerFechaHoyLocal() {
+            const hoy = new Date();
+            const offset = hoy.getTimezoneOffset();
+            const fechaLocal = new Date(hoy.getTime() - (offset * 60 * 1000));
+            return fechaLocal.toISOString().split('T')[0];
+        }
+
+        // Inicialización al cargar la página
+        window.onload = function() {
+            const fechaGuardada = almacenamiento.obtener(STORAGE_KEYS.FECHA_ACTIVA);
+            const inputFecha = document.getElementById('fecha-dia');
+            inputFecha.value = fechaGuardada || obtenerFechaHoyLocal();
+            almacenamiento.guardar(STORAGE_KEYS.FECHA_ACTIVA, inputFecha.value);
+
+            cargarGastosGuardados();
+            actualizarEstadoBloqueoUI();
+            renderizar();
+            renderizarHistorial();
+        };
+
+        // =========================================================================
+        // 3. UTILIDADES DE INTERFAZ (TOAST Y CONFIRMACIÓN SIN ALERT/CONFIRM)
+        // =========================================================================
+        let toastTimeout = null;
+        function mostrarToast(mensaje, icono = '✅') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toast-mensaje').innerText = mensaje;
+            document.getElementById('toast-icono').innerText = icono;
+            toast.classList.remove('hidden');
+            
+            if (toastTimeout) clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 3000);
+        }
+
+        function abrirConfirmacion(titulo, mensaje, textoBoton, colorBoton, callback) {
+            document.getElementById('confirm-titulo').innerText = titulo;
+            document.getElementById('confirm-mensaje').innerText = mensaje;
+            const btn = document.getElementById('confirm-btn-aceptar');
+            btn.innerText = textoBoton;
+            btn.className = `flex-1 py-2.5 text-white font-extrabold text-xs rounded-xl ${colorBoton}`;
+            accionConfirmacionPendiente = callback;
+            document.getElementById('modal-confirmacion').classList.remove('hidden');
+        }
+
+        document.getElementById('confirm-btn-aceptar').onclick = function() {
+            if (typeof accionConfirmacionPendiente === 'function') {
+                accionConfirmacionPendiente();
+            }
+            cerrarConfirmacion();
+        };
+
+        function cerrarConfirmacion() {
+            document.getElementById('modal-confirmacion').classList.add('hidden');
+            accionConfirmacionPendiente = null;
+        }
+
+        function formatearMoneda(valor) {
+            return '$' + Math.round(valor).toLocaleString('es-CO');
+        }
+
+        function escaparHTML(valor) {
+            return String(valor).replace(/[&<>"']/g, caracter => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[caracter]);
+        }
+
+        // =========================================================================
+        // 4. NAVEGACIÓN DE PESTAÑAS Y CONTROL DE FECHA / BLOQUEO
+        // =========================================================================
+        function cambiarTab(tab) {
+            const vistaHoy = document.getElementById('vista-hoy');
+            const vistaHist = document.getElementById('vista-historial');
+            const btnHoy = document.getElementById('tab-btn-hoy');
+            const btnHist = document.getElementById('tab-btn-historial');
+
+            if (tab === 'hoy') {
+                vistaHoy.classList.remove('hidden');
+                vistaHist.classList.add('hidden');
+                btnHoy.className = "py-2 text-xs font-bold rounded-lg bg-amber-500 text-black shadow transition-all";
+                btnHist.className = "py-2 text-xs font-bold rounded-lg text-zinc-400 hover:text-white transition-all flex items-center justify-center gap-1.5";
+            } else {
+                vistaHoy.classList.add('hidden');
+                vistaHist.classList.remove('hidden');
+                btnHist.className = "py-2 text-xs font-bold rounded-lg bg-amber-500 text-black shadow transition-all flex items-center justify-center gap-1.5";
+                btnHoy.className = "py-2 text-xs font-bold rounded-lg text-zinc-400 hover:text-white transition-all";
+                renderizarHistorial();
+            }
+        }
+
+        function cambiarFecha() {
+            const nuevaFecha = document.getElementById('fecha-dia').value;
+            almacenamiento.guardar(STORAGE_KEYS.FECHA_ACTIVA, nuevaFecha);
+            mostrarToast(`Fecha actualizada a ${nuevaFecha}`, '📅');
+        }
+
+        function actualizarEstadoBloqueoUI() {
+            const banner = document.getElementById('banner-bloqueado');
+            const badge = document.getElementById('badge-estado-dia');
+            const seccionBotones = document.getElementById('seccion-botones-trabajo');
+            const inputsGastos = document.querySelectorAll('.gasto-input');
+            const btnCero = document.getElementById('btn-gastos-cero');
+            const btnAgregarGastoExtra = document.getElementById('btn-agregar-gasto-extra');
+            const btnCierre = document.getElementById('btn-abrir-cierre');
+            const btnBorrar = document.getElementById('btn-borrar-dia');
+            const controlesGastosExtra = document.querySelectorAll('.gasto-extra-control');
+
+            if (diaBloqueado) {
+                banner.classList.remove('hidden');
+                badge.innerText = '🔒 Cerrado';
+                badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+                seccionBotones.classList.add('opacity-40', 'pointer-events-none');
+                inputsGastos.forEach(inp => inp.disabled = true);
+                btnCero.disabled = true;
+                btnCero.classList.add('opacity-40');
+                btnAgregarGastoExtra.disabled = true;
+                btnAgregarGastoExtra.classList.add('opacity-40');
+                controlesGastosExtra.forEach(control => control.disabled = true);
+                btnCierre.innerHTML = '📊 Ver Resumen de Cierre Guardado';
+                btnBorrar.classList.add('hidden');
+            } else {
+                banner.classList.add('hidden');
+                badge.innerText = 'En Curso';
+                badge.className = 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30';
+                seccionBotones.classList.remove('opacity-40', 'pointer-events-none');
+                inputsGastos.forEach(inp => inp.disabled = false);
+                btnCero.disabled = false;
+                btnCero.classList.remove('opacity-40');
+                btnAgregarGastoExtra.disabled = false;
+                btnAgregarGastoExtra.classList.remove('opacity-40');
+                controlesGastosExtra.forEach(control => control.disabled = false);
+                btnCierre.innerHTML = '🔒 Cerrar Día y Guardar Resumen';
+                btnBorrar.classList.remove('hidden');
+            }
+        }
+
+        function solicitarDesbloqueo() {
+            abrirConfirmacion(
+                '¿Desbloquear este día?',
+                'Podrás agregar, editar o eliminar registros nuevamente. Recuerda volver a cerrar el día cuando termines.',
+                'Sí, desbloquear',
+                'bg-amber-600 hover:bg-amber-500',
+                () => {
+                    diaBloqueado = false;
+                    almacenamiento.guardar(STORAGE_KEYS.BLOQUEADO, JSON.stringify(false));
+                    actualizarEstadoBloqueoUI();
+                    renderizar();
+                    mostrarToast('Día desbloqueado para edición', '🔓');
+                }
+            );
+        }
+
+        function iniciarNuevoDia() {
+            abrirConfirmacion(
+                '¿Iniciar un nuevo día de trabajo?',
+                'Se limpiará la pantalla actual para empezar un nuevo turno (el cierre anterior ya está guardado en el Historial).',
+                'Iniciar Nuevo Día',
+                'bg-emerald-600 hover:bg-emerald-500',
+                () => {
+                    registros = [];
+                    diaBloqueado = false;
+                    const hoy = obtenerFechaHoyLocal();
+                    document.getElementById('fecha-dia').value = hoy;
+                    
+                    almacenamiento.guardar(STORAGE_KEYS.REGISTROS, JSON.stringify([]));
+                    almacenamiento.guardar(STORAGE_KEYS.BLOQUEADO, JSON.stringify(false));
+                    almacenamiento.guardar(STORAGE_KEYS.FECHA_ACTIVA, hoy);
+                    
+                    ponerGastosCero(true);
+                    actualizarEstadoBloqueoUI();
+                    renderizar();
+                    mostrarToast('¡Listo! Nuevo día iniciado', '✨');
+                }
+            );
+        }
+
+        // =========================================================================
+        // 5. LÓGICA DE CÁLCULO Y REGLA DE REDONDEO SIN DECIMALES
+        // =========================================================================
+        /**
+         * Regla de negocio:
+         * - Ganancia neta = Precio cobrado - Costo base del insumo.
+         * - Si es Calibración/Aire, costo base es 0.
+         * - División 50/50 sin decimales:
+         *   El llantero redondea hacia abajo (Math.floor(gananciaNeta / 2))
+         *   y Álvaro (el jefe) se queda con el resto (gananciaNeta - parteLlantero).
+         */
+        function calcularReparto(precio, costoBase, esCalibracion = false) {
+            const costoEfectivo = esCalibracion ? 0 : costoBase;
+            const gananciaNeta = Math.max(0, precio - costoEfectivo);
+            const parteLlantero = Math.floor(gananciaNeta / 2);
+            const parteJefe = gananciaNeta - parteLlantero;
+            return {
+                costoBase: costoEfectivo,
+                gananciaNeta,
+                parteLlantero,
+                parteJefe
+            };
+        }
+
+        // =========================================================================
+        // 6. FORMULARIO DE REGISTRO DE TRABAJOS
+        // =========================================================================
+        function abrirFormulario(nombre, precio, costo) {
+            if (diaBloqueado) {
+                mostrarToast('El día está cerrado. Desbloquéalo para registrar.', '🔒');
+                return;
+            }
+
+            trabajoActual = { nombre: nombre, costoBase: costo };
+            document.getElementById('form-titulo').innerText = nombre === 'Personalizado' ? 'Otro Trabajo' : nombre;
+            document.getElementById('form-precio').value = precio > 0 ? precio : '';
+            document.getElementById('form-razon').value = '';
+            document.getElementById('form-postcierre').checked = false;
+
+            const grupoNombre = document.getElementById('grupo-nombre-trabajo');
+            const labelRazon = document.getElementById('label-razon');
+
+            if (nombre === 'Personalizado') {
+                grupoNombre.classList.remove('hidden');
+                document.getElementById('form-nombre-trabajo').value = '';
+                labelRazon.innerText = 'Razón del precio cobrado *';
+            } else {
+                grupoNombre.classList.add('hidden');
+                labelRazon.innerText = 'Observación / Razón del precio (Opcional)';
+            }
+
+            actualizarPillsLlantero();
+            actualizarVistaPreviaReparto();
+            document.getElementById('modal-formulario').classList.remove('hidden');
+
+            setTimeout(() => {
+                if (nombre === 'Personalizado') {
+                    document.getElementById('form-nombre-trabajo').focus();
+                } else if (precio <= 0) {
+                    document.getElementById('form-precio').focus();
+                }
+            }, 100);
+        }
+
+        function cerrarFormulario() {
+            document.getElementById('modal-formulario').classList.add('hidden');
+        }
+
+        function seleccionarLlanteroRapido(nombre) {
+            document.getElementById('form-llantero').value = nombre;
+            actualizarPillsLlantero();
+        }
+
+        function actualizarPillsLlantero() {
+            const val = document.getElementById('form-llantero').value.trim().toLowerCase();
+            document.querySelectorAll('.llantero-pill').forEach(btn => {
+                const nombreBtn = btn.id.replace('btn-llantero-', '').toLowerCase();
+                if (val === nombreBtn) {
+                    btn.className = 'llantero-pill py-2.5 px-3 rounded-xl border-2 border-amber-500 bg-amber-500/20 text-amber-300 font-extrabold text-sm transition';
+                } else {
+                    btn.className = 'llantero-pill py-2.5 px-3 rounded-xl border border-zinc-700 bg-zinc-900 text-zinc-300 font-bold text-sm transition';
+                }
+            });
+        }
+
+        function actualizarVistaPreviaReparto() {
+            const precio = parseFloat(document.getElementById('form-precio').value) || 0;
+            const esCalibracion = trabajoActual.nombre === 'Calibración/Aire';
+            const { parteLlantero, parteJefe } = calcularReparto(precio, trabajoActual.costoBase, esCalibracion);
+            document.getElementById('preview-reparto-texto').innerText = 
+                `Llantero: ${formatearMoneda(parteLlantero)} • Álvaro: ${formatearMoneda(parteJefe)}`;
+        }
+
+        function guardarTrabajo() {
+            if (diaBloqueado) return;
+
+            const llanteroRaw = document.getElementById('form-llantero').value.trim();
+            const precio = parseFloat(document.getElementById('form-precio').value);
+            const razon = document.getElementById('form-razon').value.trim();
+            const pago = document.getElementById('form-pago').value;
+            const postcierre = document.getElementById('form-postcierre').checked;
+
+            if (!llanteroRaw) {
+                mostrarToast('Selecciona o escribe quién hizo el trabajo', '⚠️');
+                document.getElementById('form-llantero').focus();
+                return;
+            }
+
+            // Capitalizar primera letra del llantero para evitar duplicados como "enrique" y "Enrique"
+            const llantero = llanteroRaw.charAt(0).toUpperCase() + llanteroRaw.slice(1);
+
+            if (isNaN(precio) || precio <= 0) {
+                mostrarToast('Ingresa un precio válido mayor a $0', '⚠️');
+                document.getElementById('form-precio').focus();
+                return;
+            }
+
+            let nombreFinalTrabajo = trabajoActual.nombre;
+            const esCalibracion = trabajoActual.nombre === 'Calibración/Aire';
+
+            if (trabajoActual.nombre === 'Personalizado') {
+                const nombrePersonalizado = document.getElementById('form-nombre-trabajo').value.trim();
+                if (!nombrePersonalizado) {
+                    mostrarToast('Escribe qué trabajo se realizó', '⚠️');
+                    document.getElementById('form-nombre-trabajo').focus();
+                    return;
+                }
+                if (!razon) {
+                    mostrarToast('Escribe la razón del precio cobrado', '⚠️');
+                    document.getElementById('form-razon').focus();
+                    return;
+                }
+                nombreFinalTrabajo = nombrePersonalizado;
+            }
+
+            const reparto = calcularReparto(precio, trabajoActual.costoBase, esCalibracion);
+
+            const nuevoRegistro = {
+                id: Date.now(),
+                trabajo: nombreFinalTrabajo,
+                esCalibracion: esCalibracion,
+                llantero: llantero,
+                precio: Math.round(precio),
+                costoBase: reparto.costoBase,
+                gananciaNeta: reparto.gananciaNeta,
+                parteLlantero: reparto.parteLlantero,
+                parteJefe: reparto.parteJefe,
+                razon: razon,
+                pago: pago,
+                postcierre: postcierre,
+                hora: new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })
+            };
+
+            registros.push(nuevoRegistro);
+            almacenamiento.guardar(STORAGE_KEYS.REGISTROS, JSON.stringify(registros));
+
+            // Agregar llantero al datalist si es nuevo
+            const datalist = document.getElementById('lista-llanteros');
+            const existe = Array.from(datalist.options).some(opt => opt.value.toLowerCase() === llantero.toLowerCase());
+            if (!existe) {
+                const option = document.createElement('option');
+                option.value = llantero;
+                datalist.appendChild(option);
+            }
+
+            cerrarFormulario();
+            renderizar();
+            mostrarToast(`${nombreFinalTrabajo} registrado (${formatearMoneda(precio)})`, '✅');
+        }
+
+        // =========================================================================
+        // 7. ELIMINAR REGISTRO INDIVIDUAL Y DESHACER ÚLTIMO
+        // =========================================================================
+        function solicitarDeshacerUltimo() {
+            if (diaBloqueado || registros.length === 0) return;
+            const ultimo = registros[registros.length - 1];
+            abrirConfirmacion(
+                '¿Deshacer último registro?',
+                `Se eliminará: "${ultimo.trabajo}" de ${ultimo.llantero} por ${formatearMoneda(ultimo.precio)}.`,
+                'Sí, deshacer',
+                'bg-amber-600 hover:bg-amber-500',
+                () => {
+                    registros.pop();
+                    almacenamiento.guardar(STORAGE_KEYS.REGISTROS, JSON.stringify(registros));
+                    renderizar();
+                    mostrarToast('Último registro deshecho', '↩️');
+                }
+            );
+        }
+
+        function solicitarEliminarRegistro(id) {
+            if (diaBloqueado) return;
+            const reg = registros.find(r => r.id === id);
+            if (!reg) return;
+
+            abrirConfirmacion(
+                '¿Eliminar este registro?',
+                `Se borrará "${reg.trabajo}" (${reg.llantero}) por ${formatearMoneda(reg.precio)}.`,
+                'Eliminar',
+                'bg-red-600 hover:bg-red-500',
+                () => {
+                    registros = registros.filter(r => r.id !== id);
+                    almacenamiento.guardar(STORAGE_KEYS.REGISTROS, JSON.stringify(registros));
+                    renderizar();
+                    mostrarToast('Registro eliminado', '🗑️');
+                }
+            );
+        }
+
+        function solicitarBorrarDia() {
+            if (diaBloqueado) return;
+            if (registros.length === 0) {
+                mostrarToast('No hay registros para borrar', 'ℹ️');
+                return;
+            }
+            abrirConfirmacion(
+                '¿Borrar TODOS los registros de hoy?',
+                'Se eliminarán todos los trabajos registrados hoy en esta pantalla. Esta acción no se puede deshacer.',
+                'Borrar Todo',
+                'bg-red-600 hover:bg-red-500',
+                () => {
+                    registros = [];
+                    almacenamiento.guardar(STORAGE_KEYS.REGISTROS, JSON.stringify([]));
+                    renderizar();
+                    mostrarToast('Todos los registros del día fueron borrados', '🗑️');
+                }
+            );
+        }
+
+        // =========================================================================
+        // 8. GASTOS Y CÁLCULO GENERAL DEL DÍA
+        // =========================================================================
+        function crearFilaGastoExtra(gasto = {}) {
+            const fila = document.createElement('div');
+            fila.className = 'grid grid-cols-[1fr_1fr_auto] gap-2 items-end';
+
+            const nombreContenedor = document.createElement('div');
+            const nombreLabel = document.createElement('label');
+            nombreLabel.className = 'block text-xs text-zinc-400 mb-1';
+            nombreLabel.innerText = 'Nombre del gasto';
+            const nombreInput = document.createElement('input');
+            nombreInput.type = 'text';
+            nombreInput.placeholder = 'Ej. repuesto';
+            nombreInput.value = gasto.nombre || '';
+            nombreInput.className = 'gasto-input gasto-extra-control w-full min-w-0 bg-[#121212] border border-zinc-700 rounded-xl px-3 py-2.5 text-white text-sm focus:border-amber-500 focus:outline-none';
+            nombreInput.addEventListener('input', actualizarGastos);
+            nombreContenedor.append(nombreLabel, nombreInput);
+
+            const cantidadContenedor = document.createElement('div');
+            const cantidadLabel = document.createElement('label');
+            cantidadLabel.className = 'block text-xs text-zinc-400 mb-1';
+            cantidadLabel.innerText = 'Cantidad ($)';
+            const cantidadInput = document.createElement('input');
+            cantidadInput.type = 'number';
+            cantidadInput.min = '0';
+            cantidadInput.inputMode = 'numeric';
+            cantidadInput.placeholder = '0';
+            cantidadInput.value = gasto.cantidad || 0;
+            cantidadInput.className = 'gasto-input gasto-extra-control w-full min-w-0 bg-[#121212] border border-zinc-700 rounded-xl px-3 py-2.5 text-white font-bold text-sm focus:border-amber-500 focus:outline-none';
+            cantidadInput.addEventListener('input', actualizarGastos);
+            cantidadContenedor.append(cantidadLabel, cantidadInput);
+
+            const btnEliminar = document.createElement('button');
+            btnEliminar.type = 'button';
+            btnEliminar.title = 'Eliminar gasto extra';
+            btnEliminar.setAttribute('aria-label', 'Eliminar gasto extra');
+            btnEliminar.innerText = '✕';
+            btnEliminar.className = 'gasto-extra-control bg-red-950/50 hover:bg-red-900/60 text-red-400 border border-red-900/50 rounded-xl px-3 py-2.5 font-bold';
+            btnEliminar.addEventListener('click', () => {
+                fila.remove();
+                actualizarGastos();
+            });
+
+            fila.append(nombreContenedor, cantidadContenedor, btnEliminar);
+            document.getElementById('gastos-extra-lista').appendChild(fila);
+        }
+
+        function agregarGastoExtra() {
+            if (diaBloqueado) return;
+            crearFilaGastoExtra();
+            actualizarGastos();
+            const camposNombre = document.querySelectorAll('#gastos-extra-lista input[type="text"]');
+            camposNombre[camposNombre.length - 1].focus();
+        }
+
+        function obtenerGastosActuales() {
+            const pDia = parseFloat(document.getElementById('gasto-pasaje-dia').value) || 0;
+            const pNoche = parseFloat(document.getElementById('gasto-pasaje-noche').value) || 0;
+            const almuerzo = parseFloat(document.getElementById('gasto-almuerzo').value) || 0;
+            const pDiario = parseFloat(document.getElementById('gasto-pagadiario').value) || 0;
+            const extras = Array.from(document.querySelectorAll('#gastos-extra-lista > div')).map(fila => ({
+                nombre: fila.querySelector('input[type="text"]').value.trim(),
+                cantidad: Math.max(0, parseFloat(fila.querySelector('input[type="number"]').value) || 0)
+            }));
+            return {
+                pasajeDia: pDia,
+                pasajeNoche: pNoche,
+                almuerzo: almuerzo,
+                pagaDiario: pDiario,
+                extras: extras,
+                total: pDia + pNoche + almuerzo + pDiario + extras.reduce((total, gasto) => total + gasto.cantidad, 0)
+            };
+        }
+
+        function actualizarGastos() {
+            const gastos = obtenerGastosActuales();
+            almacenamiento.guardar(STORAGE_KEYS.GASTOS, JSON.stringify(gastos));
+            renderizar();
+        }
+
+        function cargarGastosGuardados() {
+            const g = JSON.parse(almacenamiento.obtener(STORAGE_KEYS.GASTOS));
+            if (g) {
+                document.getElementById('gasto-pasaje-dia').value = g.pasajeDia || 0;
+                document.getElementById('gasto-pasaje-noche').value = g.pasajeNoche || 0;
+                document.getElementById('gasto-almuerzo').value = g.almuerzo || 0;
+                document.getElementById('gasto-pagadiario').value = g.pagaDiario || 0;
+                (g.extras || []).forEach(crearFilaGastoExtra);
+            }
+        }
+
+        function ponerGastosCero(silencioso = false) {
+            if (diaBloqueado && !silencioso) return;
+            document.getElementById('gasto-pasaje-dia').value = 0;
+            document.getElementById('gasto-pasaje-noche').value = 0;
+            document.getElementById('gasto-almuerzo').value = 0;
+            document.getElementById('gasto-pagadiario').value = 0;
+            document.getElementById('gastos-extra-lista').innerHTML = '';
+            actualizarGastos();
+            if (!silencioso) mostrarToast('Gastos reiniciados a $0', '🧹');
+        }
+
+        function calcularResumenCompleto() {
+            const totalesLlanteros = {};
+            let totalBruto = 0;
+            let totalCostosInsumos = 0;
+            let totalAlvaro = 0;
+            let totalEfectivo = 0;
+            let totalNequi = 0;
+
+            registros.forEach(reg => {
+                if (!totalesLlanteros[reg.llantero]) {
+                    totalesLlanteros[reg.llantero] = {
+                        trabajos: 0,
+                        calibraciones: 0,
+                        totalPagar: 0,
+                        cantidad: 0
+                    };
+                }
+
+                const esCalib = reg.esCalibracion || reg.trabajo === 'Calibración/Aire';
+                if (esCalib) {
+                    totalesLlanteros[reg.llantero].calibraciones += reg.parteLlantero;
+                } else {
+                    totalesLlanteros[reg.llantero].trabajos += reg.parteLlantero;
+                }
+                totalesLlanteros[reg.llantero].totalPagar += reg.parteLlantero;
+                totalesLlanteros[reg.llantero].cantidad += 1;
+
+                totalBruto += reg.precio;
+                totalCostosInsumos += (reg.costoBase || 0);
+                totalAlvaro += reg.parteJefe;
+
+                if (reg.pago === 'Nequi') {
+                    totalNequi += reg.precio;
+                } else {
+                    totalEfectivo += reg.precio;
+                }
+            });
+
+            const gastos = obtenerGastosActuales();
+            const cajaFinal = totalBruto - gastos.total;
+
+            return {
+                totalesLlanteros,
+                totalBruto,
+                totalCostosInsumos,
+                totalAlvaro,
+                totalEfectivo,
+                totalNequi,
+                gastos,
+                cajaFinal
+            };
+        }
+
+        function renderizar() {
+            const resumen = calcularResumenCompleto();
+
+            // Actualizar métricas principales
+            document.getElementById('res-bruto').innerText = formatearMoneda(resumen.totalBruto);
+            document.getElementById('res-alvaro').innerText = formatearMoneda(resumen.totalAlvaro);
+            document.getElementById('res-costos-insumos').innerText = formatearMoneda(resumen.totalCostosInsumos);
+            document.getElementById('res-gastos').innerText = `-${formatearMoneda(resumen.gastos.total)}`;
+            document.getElementById('res-caja').innerText = formatearMoneda(resumen.cajaFinal);
+            document.getElementById('res-desglose-pago').innerText = 
+                `Efectivo: ${formatearMoneda(resumen.totalEfectivo)} • Nequi: ${formatearMoneda(resumen.totalNequi)}`;
+
+            // Renderizar totales por llantero
+            const contLlanteros = document.getElementById('resumen-llanteros');
+            const nombresLlanteros = Object.keys(resumen.totalesLlanteros);
+
+            if (nombresLlanteros.length === 0) {
+                contLlanteros.innerHTML = `<p class="text-xs text-zinc-500 italic text-center py-1">Aún no hay trabajos registrados hoy</p>`;
+            } else {
+                contLlanteros.innerHTML = nombresLlanteros.map(nombre => {
+                    const data = resumen.totalesLlanteros[nombre];
+                    return `
+                        <div class="bg-[#181818] border border-zinc-800 rounded-xl p-2.5 flex items-center justify-between">
+                            <div>
+                                <div class="font-bold text-white text-sm flex items-center gap-1.5">
+                                    <span>👷‍♂️ ${escaparHTML(nombre)}</span>
+                                    <span class="text-[10px] bg-zinc-800 text-zinc-400 px-1.5 py-0.5 rounded-md">${data.cantidad} trab.</span>
+                                </div>
+                                <div class="text-[11px] text-zinc-400 mt-0.5">
+                                    Trabajos: ${formatearMoneda(data.trabajos)} • Calib: ${formatearMoneda(data.calibraciones)}
+                                </div>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-[10px] text-emerald-400/80 block uppercase font-bold">Pagarle</span>
+                                <span class="text-base font-black text-emerald-400">${formatearMoneda(data.totalPagar)}</span>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Botón deshacer
+            const btnDeshacer = document.getElementById('btn-deshacer');
+            if (registros.length > 0 && !diaBloqueado) {
+                btnDeshacer.classList.remove('hidden');
+            } else {
+                btnDeshacer.classList.add('hidden');
+            }
+
+            // Lista de registros (invertida para mostrar el más reciente primero)
+            document.getElementById('contador-registros').innerText = registros.length;
+            const listaDiv = document.getElementById('lista-registros');
+
+            if (registros.length === 0) {
+                listaDiv.innerHTML = `
+                    <div class="text-center py-8 text-zinc-500">
+                        <div class="text-3xl mb-1">🛞</div>
+                        <p class="text-xs font-medium">No hay trabajos registrados en este turno.</p>
+                    </div>
+                `;
+            } else {
+                const registrosInvertidos = [...registros].reverse();
+                listaDiv.innerHTML = registrosInvertidos.map(reg => `
+                    <div class="py-3 flex items-start justify-between gap-2 ${reg.postcierre ? 'border-l-4 border-l-red-500 pl-2.5 bg-red-950/10 rounded-r-lg my-1' : ''}">
+                        <div class="flex-1 min-w-0">
+                            <div class="flex items-center gap-1.5 flex-wrap">
+                                <span class="font-extrabold text-white text-sm">${escaparHTML(reg.trabajo)}</span>
+                                <span class="text-xs font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-md">${escaparHTML(reg.llantero)}</span>
+                                ${reg.postcierre ? '<span class="text-[10px] font-bold bg-red-500/20 text-red-400 px-1.5 py-0.5 rounded">Post-cierre</span>' : ''}
+                            </div>
+                            <div class="text-[11px] text-zinc-400 mt-1 flex items-center gap-2">
+                                <span>🕒 ${escaparHTML(reg.hora)}</span>
+                                <span>•</span>
+                                <span class="${reg.pago === 'Nequi' ? 'text-purple-400 font-semibold' : 'text-zinc-300'}">${escaparHTML(reg.pago === 'Nequi' ? '📱 Nequi' : '💵 Efectivo')}</span>
+                            </div>
+                            ${reg.razon ? `<p class="text-[11px] text-zinc-400 italic mt-1 truncate">📝 ${escaparHTML(reg.razon)}</p>` : ''}
+                        </div>
+
+                        <div class="text-right flex items-center gap-2.5">
+                            <div>
+                                <span class="font-black text-white text-sm block">${formatearMoneda(reg.precio)}</span>
+                                <span class="text-[11px] font-bold text-emerald-400 block">Él: ${formatearMoneda(reg.parteLlantero)}</span>
+                            </div>
+                            ${!diaBloqueado ? `
+                                <button onclick="solicitarEliminarRegistro(${reg.id})" title="Eliminar registro"
+                                        class="w-8 h-8 rounded-xl bg-zinc-800/80 hover:bg-red-900/60 text-zinc-400 hover:text-red-400 flex items-center justify-center text-xs transition">
+                                    🗑️
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // =========================================================================
+        // 9. CIERRE DE DÍA, BLOQUEO Y GUARDADO EN HISTORIAL
+        // =========================================================================
+        function abrirModalCierre() {
+            if (registros.length === 0) {
+                mostrarToast('Registra al menos un trabajo antes de cerrar el día', '⚠️');
+                return;
+            }
+
+            const fecha = document.getElementById('fecha-dia').value;
+            const resumen = calcularResumenCompleto();
+
+            document.getElementById('cierre-fecha-texto').innerText = `Fecha de cierre: ${fecha}`;
+
+            const llanterosHTML = Object.entries(resumen.totalesLlanteros).map(([nombre, data]) => `
+                <div class="flex justify-between items-center py-1.5 border-b border-zinc-800">
+                    <span class="text-zinc-200 font-semibold">A ${escaparHTML(nombre)}:</span>
+                    <span class="font-black text-emerald-400 text-base">${formatearMoneda(data.totalPagar)}</span>
+                </div>
+            `).join('');
+
+            document.getElementById('cierre-detalle-contenido').innerHTML = `
+                <div>
+                    <span class="text-[10px] uppercase font-bold tracking-wider text-zinc-500 block mb-1">Liquidación de Personal</span>
+                    ${llanterosHTML || '<p class="text-xs text-zinc-500">Sin llanteros</p>'}
+                </div>
+                <div class="flex justify-between items-center py-1.5 border-b border-zinc-800">
+                    <span class="text-amber-300 font-bold">Para Álvaro (Jefe):</span>
+                    <span class="font-black text-amber-400 text-base">${formatearMoneda(resumen.totalAlvaro)}</span>
+                </div>
+                <div class="space-y-1 text-xs pt-1">
+                    <div class="flex justify-between text-zinc-400">
+                        <span>Total Bruto (${registros.length} trabajos):</span>
+                        <span class="text-white font-bold">${formatearMoneda(resumen.totalBruto)}</span>
+                    </div>
+                    <div class="flex justify-between text-red-400">
+                        <span>Gastos del Día:</span>
+                        <span class="font-bold">-${formatearMoneda(resumen.gastos.total)}</span>
+                    </div>
+                    <div class="flex justify-between text-zinc-300 pt-1 border-t border-zinc-800 font-extrabold text-sm">
+                        <span>Caja Final:</span>
+                        <span class="text-emerald-400">${formatearMoneda(resumen.cajaFinal)}</span>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('modal-cierre').classList.remove('hidden');
+        }
+
+        function cerrarModalCierre() {
+            document.getElementById('modal-cierre').classList.add('hidden');
+        }
+
+        function confirmarCierreDia() {
+            const fecha = document.getElementById('fecha-dia').value;
+            if (!fecha) {
+                mostrarToast('Selecciona una fecha válida', '⚠️');
+                return;
+            }
+
+            const resumen = calcularResumenCompleto();
+
+            const objetoCierre = {
+                id: Date.now(),
+                fecha: fecha,
+                fechaGuardado: new Date().toLocaleString('es-CO'),
+                registros: [...registros],
+                gastos: resumen.gastos,
+                resumen: {
+                    totalesLlanteros: resumen.totalesLlanteros,
+                    totalBruto: resumen.totalBruto,
+                    totalCostosInsumos: resumen.totalCostosInsumos,
+                    totalAlvaro: resumen.totalAlvaro,
+                    totalEfectivo: resumen.totalEfectivo,
+                    totalNequi: resumen.totalNequi,
+                    cajaFinal: resumen.cajaFinal
+                }
+            };
+
+            // Si ya existía un cierre para esa misma fecha, reemplazarlo para evitar duplicados sucios
+            const indiceExistente = historialCierres.findIndex(h => h.fecha === fecha);
+            if (indiceExistente !== -1) {
+                historialCierres[indiceExistente] = objetoCierre;
+            } else {
+                historialCierres.unshift(objetoCierre);
+            }
+
+            almacenamiento.guardar(STORAGE_KEYS.HISTORIAL, JSON.stringify(historialCierres));
+
+            // Bloquear día
+            diaBloqueado = true;
+            almacenamiento.guardar(STORAGE_KEYS.BLOQUEADO, JSON.stringify(true));
+
+            cerrarModalCierre();
+            actualizarEstadoBloqueoUI();
+            renderizar();
+            renderizarHistorial();
+            mostrarToast('¡Día cerrado, bloqueado y guardado en Historial!', '🔒');
+        }
+
+        // Exportación de archivo JSON (Corregido y funcional)
+        function descargarArchivoJSON(datosObj, nombreArchivo) {
+            try {
+                const dataStr = JSON.stringify(datosObj, null, 2);
+                const blob = new Blob([dataStr], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                
+                const enlaceDescarga = document.createElement('a');
+                enlaceDescarga.href = url;
+                enlaceDescarga.download = nombreArchivo;
+                document.body.appendChild(enlaceDescarga);
+                enlaceDescarga.click();
+                document.body.removeChild(enlaceDescarga);
+                URL.revokeObjectURL(url);
+                
+                mostrarToast(`Archivo ${nombreArchivo} descargado`, '📥');
+            } catch (error) {
+                console.error("Error al exportar JSON:", error);
+                mostrarToast('No se pudo descargar el archivo', '❌');
+            }
+        }
+
+        function exportarJSONActual() {
+            const fecha = document.getElementById('fecha-dia').value || obtenerFechaHoyLocal();
+            const resumen = calcularResumenCompleto();
+            const payload = {
+                fecha: fecha,
+                registros: registros,
+                gastos: resumen.gastos,
+                resumen: resumen
+            };
+            descargarArchivoJSON(payload, `cierre_llanteria_${fecha}.json`);
+        }
+
+        function exportarRespaldoCompleto() {
+            const respaldo = {
+                app: 'llanteria-control-ingresos',
+                version: 1,
+                exportado: new Date().toISOString(),
+                datos: {
+                    fechaActiva: document.getElementById('fecha-dia').value,
+                    registros,
+                    historialCierres,
+                    diaBloqueado,
+                    gastos: obtenerGastosActuales()
+                }
+            };
+            const fecha = respaldo.datos.fechaActiva || obtenerFechaHoyLocal();
+            descargarArchivoJSON(respaldo, `respaldo_llanteria_${fecha}.json`);
+        }
+
+        function esRegistroValido(registro) {
+            return registro && typeof registro === 'object'
+                && Number.isFinite(registro.id)
+                && typeof registro.trabajo === 'string'
+                && typeof registro.llantero === 'string'
+                && Number.isFinite(registro.precio)
+                && Number.isFinite(registro.parteLlantero)
+                && Number.isFinite(registro.parteJefe);
+        }
+
+        function esGastoDiarioValido(gastos) {
+            return gastos && typeof gastos === 'object'
+                && ['pasajeDia', 'pasajeNoche', 'almuerzo', 'pagaDiario'].every(
+                    campo => Number.isFinite(gastos[campo]) && gastos[campo] >= 0
+                )
+                && Array.isArray(gastos.extras)
+                && gastos.extras.every(gasto => gasto && typeof gasto.nombre === 'string'
+                    && Number.isFinite(gasto.cantidad) && gasto.cantidad >= 0)
+                && Number.isFinite(gastos.total);
+        }
+
+        function esCierreValido(cierre) {
+            return cierre && typeof cierre === 'object'
+                && Number.isFinite(cierre.id)
+                && typeof cierre.fecha === 'string'
+                && /^\d{4}-\d{2}-\d{2}$/.test(cierre.fecha)
+                && Array.isArray(cierre.registros)
+                && cierre.registros.every(esRegistroValido)
+                && cierre.resumen && typeof cierre.resumen === 'object'
+                && Number.isFinite(cierre.resumen.cajaFinal)
+                && Number.isFinite(cierre.resumen.totalAlvaro)
+                && cierre.resumen.totalesLlanteros
+                && typeof cierre.resumen.totalesLlanteros === 'object'
+                && Object.values(cierre.resumen.totalesLlanteros).every(total =>
+                    total && Number.isFinite(total.totalPagar) && Number.isFinite(total.cantidad)
+                )
+                && esGastoDiarioValido(cierre.gastos);
+        }
+
+        function validarRespaldo(respaldo) {
+            if (!respaldo || respaldo.app !== 'llanteria-control-ingresos' || respaldo.version !== 1) return false;
+            const datos = respaldo.datos;
+            if (!datos || typeof datos !== 'object'
+                || !Array.isArray(datos.registros)
+                || !datos.registros.every(esRegistroValido)
+                || !Array.isArray(datos.historialCierres)
+                || typeof datos.diaBloqueado !== 'boolean'
+                || typeof datos.fechaActiva !== 'string'
+                || !/^\d{4}-\d{2}-\d{2}$/.test(datos.fechaActiva)) return false;
+
+            return esGastoDiarioValido(datos.gastos)
+                && datos.historialCierres.every(esCierreValido);
+        }
+
+        function prepararRespaldo(respaldo) {
+            if (validarRespaldo(respaldo)) return respaldo;
+
+            if (respaldo && typeof respaldo.fecha === 'string'
+                && /^\d{4}-\d{2}-\d{2}$/.test(respaldo.fecha)
+                && Array.isArray(respaldo.registros)
+                && respaldo.registros.every(esRegistroValido)
+                && respaldo.resumen && typeof respaldo.resumen === 'object'
+                && esGastoDiarioValido(respaldo.gastos)) {
+                return {
+                    app: 'llanteria-control-ingresos',
+                    version: 1,
+                    datos: {
+                        fechaActiva: respaldo.fecha,
+                        registros: respaldo.registros,
+                        historialCierres,
+                        diaBloqueado: false,
+                        gastos: respaldo.gastos
+                    }
+                };
+            }
+
+            return null;
+        }
+
+        async function importarRespaldo(evento) {
+            const archivo = evento.target.files && evento.target.files[0];
+            evento.target.value = '';
+            if (!archivo) return;
+
+            let respaldo;
+            try {
+                respaldo = JSON.parse(await archivo.text());
+            } catch (error) {
+                console.error('No se pudo leer el archivo de respaldo:', error);
+                mostrarToast('El archivo no contiene un JSON válido', '❌');
+                return;
+            }
+
+            respaldo = prepararRespaldo(respaldo);
+            if (!respaldo) {
+                mostrarToast('El JSON no es un respaldo compatible o está incompleto', '❌');
+                return;
+            }
+
+            abrirConfirmacion(
+                '¿Restaurar este respaldo?',
+                'Se reemplazarán los datos guardados actualmente en este teléfono.',
+                'Restaurar datos',
+                'bg-amber-600 hover:bg-amber-500',
+                () => {
+                    const datos = respaldo.datos;
+                    const entradas = [
+                        [STORAGE_KEYS.REGISTROS, JSON.stringify(datos.registros)],
+                        [STORAGE_KEYS.HISTORIAL, JSON.stringify(datos.historialCierres)],
+                        [STORAGE_KEYS.BLOQUEADO, JSON.stringify(datos.diaBloqueado)],
+                        [STORAGE_KEYS.FECHA_ACTIVA, datos.fechaActiva],
+                        [STORAGE_KEYS.GASTOS, JSON.stringify(datos.gastos)]
+                    ];
+
+                    try {
+                        almacenamiento.guardarVarias(entradas);
+                        registros = datos.registros;
+                        historialCierres = datos.historialCierres;
+                        diaBloqueado = datos.diaBloqueado;
+                        document.getElementById('fecha-dia').value = datos.fechaActiva;
+                        document.getElementById('gasto-pasaje-dia').value = datos.gastos.pasajeDia;
+                        document.getElementById('gasto-pasaje-noche').value = datos.gastos.pasajeNoche;
+                        document.getElementById('gasto-almuerzo').value = datos.gastos.almuerzo;
+                        document.getElementById('gasto-pagadiario').value = datos.gastos.pagaDiario;
+                        document.getElementById('gastos-extra-lista').innerHTML = '';
+                        datos.gastos.extras.forEach(crearFilaGastoExtra);
+                        actualizarEstadoBloqueoUI();
+                        renderizar();
+                        renderizarHistorial();
+                        mostrarToast('Respaldo restaurado correctamente', '✅');
+                    } catch (error) {
+                        console.error('No se pudo guardar el respaldo en este dispositivo:', error);
+                        mostrarToast('No se pudo guardar el respaldo en este dispositivo', '❌');
+                    }
+                }
+            );
+        }
+
+        // =========================================================================
+        // 10. HISTORIAL DE CIERRES
+        // =========================================================================
+        function renderizarHistorial() {
+            document.getElementById('badge-historial').innerText = historialCierres.length;
+            const contenedor = document.getElementById('lista-historial');
+
+            if (historialCierres.length === 0) {
+                contenedor.innerHTML = `
+                    <div class="bg-[#1e1e1e] border border-zinc-800 rounded-2xl p-8 text-center text-zinc-500">
+                        <div class="text-3xl mb-2">🗂️</div>
+                        <p class="text-sm font-bold text-zinc-300">Aún no hay cierres guardados</p>
+                        <p class="text-xs mt-1">Cuando cierres un día de trabajo, aparecerá aquí con todo su detalle.</p>
+                    </div>
+                `;
+                return;
+            }
+
+            contenedor.innerHTML = historialCierres.map(cierre => {
+                const llanterosBadges = Object.entries(cierre.resumen.totalesLlanteros || {}).map(([nom, d]) => 
+                    `<span class="text-[11px] bg-zinc-800 text-emerald-400 font-bold px-2 py-0.5 rounded-lg">${escaparHTML(nom)}: ${formatearMoneda(d.totalPagar)}</span>`
+                ).join(' ');
+
+                return `
+                    <div class="bg-[#1e1e1e] border border-zinc-800 rounded-2xl p-4 shadow-md">
+                        <div class="flex items-center justify-between mb-2">
+                            <div>
+                                <span class="text-sm font-black text-white">📅 ${escaparHTML(cierre.fecha)}</span>
+                                <span class="text-[10px] text-zinc-500 block">Guardado: ${escaparHTML(cierre.fechaGuardado || cierre.fecha)}</span>
+                            </div>
+                            <span class="text-base font-black text-emerald-400">${formatearMoneda(cierre.resumen.cajaFinal)}</span>
+                        </div>
+
+                        <div class="flex flex-wrap gap-1.5 my-2.5">
+                            ${llanterosBadges}
+                            <span class="text-[11px] bg-amber-500/15 text-amber-400 font-bold px-2 py-0.5 rounded-lg">Álvaro: ${formatearMoneda(cierre.resumen.totalAlvaro)}</span>
+                        </div>
+
+                        <div class="flex items-center justify-between pt-2.5 border-t border-zinc-800/80 text-xs">
+                            <span class="text-zinc-400">${cierre.registros.length} trabajos • Gastos: ${formatearMoneda(cierre.gastos.total)}</span>
+                            <div class="flex gap-2">
+                                <button onclick="verDetalleHistorial(${cierre.id})" class="bg-zinc-800 hover:bg-zinc-700 text-white font-bold px-3 py-1.5 rounded-xl transition">
+                                    Ver Detalle
+                                </button>
+                                <button onclick="eliminarCierreHistorial(${cierre.id})" class="bg-red-950/50 hover:bg-red-900/60 text-red-400 font-bold px-2.5 py-1.5 rounded-xl transition" title="Eliminar del historial">
+                                    🗑️
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function verDetalleHistorial(id) {
+            const cierre = historialCierres.find(c => c.id === id);
+            if (!cierre) return;
+
+            document.getElementById('hist-modal-titulo').innerText = `Cierre del ${cierre.fecha}`;
+            
+            const llanterosRows = Object.entries(cierre.resumen.totalesLlanteros || {}).map(([nom, d]) => `
+                <div class="flex justify-between py-1">
+                    <span class="text-zinc-300">👷‍♂️ ${escaparHTML(nom)} (${d.cantidad} trab.):</span>
+                    <span class="font-bold text-emerald-400">${formatearMoneda(d.totalPagar)}</span>
+                </div>
+            `).join('');
+
+            const trabajosList = cierre.registros.map(r => `
+                <div class="flex justify-between items-center py-1.5 border-b border-zinc-800/60 last:border-0">
+                    <div>
+                        <span class="font-bold text-zinc-200">${escaparHTML(r.trabajo)}</span> <span class="text-amber-400">(${escaparHTML(r.llantero)})</span>
+                        <span class="text-[10px] text-zinc-500 block">${escaparHTML(r.hora)} • ${escaparHTML(r.pago)}</span>
+                    </div>
+                    <span class="font-bold text-white">${formatearMoneda(r.precio)}</span>
+                </div>
+            `).join('');
+
+            document.getElementById('hist-modal-cuerpo').innerHTML = `
+                <div class="bg-zinc-900 rounded-xl p-3 space-y-1">
+                    ${llanterosRows}
+                    <div class="flex justify-between py-1 border-t border-zinc-800">
+                        <span class="text-amber-300 font-bold">Para Álvaro (Jefe):</span>
+                        <span class="font-bold text-amber-400">${formatearMoneda(cierre.resumen.totalAlvaro)}</span>
+                    </div>
+                    <div class="flex justify-between py-1 text-red-400">
+                        <span>Gastos del día:</span>
+                        <span>-${formatearMoneda(cierre.gastos.total)}</span>
+                    </div>
+                    <div class="flex justify-between py-1 border-t border-zinc-800 font-black text-sm">
+                        <span class="text-white">Caja Final:</span>
+                        <span class="text-emerald-400">${formatearMoneda(cierre.resumen.cajaFinal)}</span>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-zinc-400 uppercase text-[10px] tracking-wider mb-1.5">Detalle de Trabajos (${cierre.registros.length})</h4>
+                    <div class="bg-zinc-900/60 rounded-xl p-2.5 max-h-48 overflow-y-auto">
+                        ${trabajosList}
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('hist-btn-exportar').onclick = () => {
+                descargarArchivoJSON(cierre, `cierre_llanteria_${cierre.fecha}.json`);
+            };
+
+            document.getElementById('modal-detalle-historial').classList.remove('hidden');
+        }
+
+        function cerrarModalHistorial() {
+            document.getElementById('modal-detalle-historial').classList.add('hidden');
+        }
+
+        function eliminarCierreHistorial(id) {
+            abrirConfirmacion(
+                '¿Eliminar cierre del historial?',
+                'Este registro histórico se borrará permanentemente de este dispositivo.',
+                'Eliminar',
+                'bg-red-600 hover:bg-red-500',
+                () => {
+                    historialCierres = historialCierres.filter(c => c.id !== id);
+                    almacenamiento.guardar(STORAGE_KEYS.HISTORIAL, JSON.stringify(historialCierres));
+                    renderizarHistorial();
+                    mostrarToast('Cierre eliminado del historial', '🗑️');
+                }
+            );
+        }
+    </script>
+</body>
+</html>
