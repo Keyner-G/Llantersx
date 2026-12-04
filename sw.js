@@ -1,4 +1,4 @@
-const CACHE_NAME = 'llanteria-pwa-v6';
+const CACHE_NAME = 'llanteria-pwa-v7';
 const APP_DOCUMENT = './llanter_a_control_de_ingresos_y_cierre.html';
 const APP_ASSETS = [
     APP_DOCUMENT,
